@@ -9,8 +9,8 @@ import statistics
 
 SYNC = b"\xA5\x5A"
 LENGTH_FOR_TYPE = {0x01: 12, 0x02: 13}   # weight, status (see DECISIONS D2)
-# D9: PROVISIONAL. The brief's formula says 0.5 but its worked example uses 0.25.
-# Emailed the interviewer; change this one number when they answer.
+# D9: the brief's formula says 0.5, its worked example uses 0.25.
+# Confirmed by the interviewer (Carl): use 0.5.
 SCALE_KG_PER_COUNT = 0.5
 FRAME_SIZES = (16, 17)                   # whole frame on the wire: 2 sync + 1 len + 12/13 + 1 checksum
 
@@ -426,6 +426,23 @@ def partial_ranges(rows):
     return ranges
 
 
+def row_flags(rows, gaps):
+    """D20: one short flag per CSV row, empty when the row needs no caveat.
+    No commas inside a flag, so it always stays in one CSV cell."""
+    after_gap = {round(g["t_after"], 3): g for g in gaps if g["missing"] > 0}
+    flags = []
+    for row in rows:
+        tags = []
+        if row["excluded_cells"]:
+            cells = "+".join(str(c) for c in row["excluded_cells"])
+            tags.append(f"partial: cell {cells} excluded (fault flag)")
+        g = after_gap.get(round(row["t_s"], 3))
+        if g:
+            tags.append(f"after gap: {g['dropped']} dropped {g['corrupt']} corrupt")
+        flags.append("; ".join(tags))
+    return flags
+
+
 def build_notes(rows, gaps, problems, scale, unload):
     """Every caveat a reader of the numbers needs, as plain sentences (D8: never silent)."""
     notes = []
@@ -434,8 +451,8 @@ def build_notes(rows, gaps, problems, scale, unload):
         notes.append(f"t_s {r['start']:.1f} to {r['end']:.1f}: total_kg is a PARTIAL sum. Cell(s) {cells} "
                      f"flagged faulted by the module's status frame, so excluded. Not an estimate; "
                      f"real weight is higher by whatever those cells carried.")
-    notes.append(f"Scale factor {scale} kg/count is PROVISIONAL: the brief's formula says 0.5, "
-                 f"its worked example uses 0.25 (asked the interviewer).")
+    notes.append(f"Scale factor {scale} kg/count, confirmed by the interviewer (the brief's worked "
+                 f"example uses 0.25; the formula's 0.5 is correct).")
     for g in gaps:
         if g["dropped"] > 0:
             check = ("data across the gap shows no jump" if not g["suspect_cells"]
@@ -485,9 +502,10 @@ if __name__ == "__main__":
     # D8: two numeric columns, then the notes below the data, each line starting with '#'
     # so a CSV reader can skip them (e.g. pandas.read_csv(..., comment="#")).
     with open(out_path, "w") as out:
-        out.write("t_s,total_kg\n")
-        for row in rows:
-            out.write(f"{row['t_s']:.1f},{row['total_kg']:.1f}\n")
+        # D20: third column, allowed by the interviewer, so every row says if it needs a caveat.
+        out.write("t_s,total_kg,flag\n")
+        for row, flag in zip(rows, row_flags(rows, gaps)):
+            out.write(f"{row['t_s']:.1f},{row['total_kg']:.1f},{flag}\n")
         out.write("# NOTES\n")
         for n in notes:
             out.write(f"# {n.replace(',', ';')}\n")   # no commas: a note stays in one cell

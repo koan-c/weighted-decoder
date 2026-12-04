@@ -1,7 +1,7 @@
 # Weigh bar stream decoder
 
 Reads `capture.bin` (raw serial frames from a grain cart's load cell module), writes
-`weights.csv` (`t_s,total_kg`), and prints a summary: frames decoded, corrupt, dropped,
+`weights.csv` (`t_s,total_kg,flag`), and prints a summary: frames decoded, corrupt, dropped,
 and when the cart was unloaded. Every caveat is printed and also written at the bottom
 of the CSV. Why things are done the way they are is in **DECISIONS.md**.
 
@@ -46,7 +46,7 @@ python -m unittest -v test_decoder.py
 
 | File | What's in it |
 |---|---|
-| `weights.csv` | `t_s,total_kg`, one row per good weight frame, then `# NOTES` lines (skip with e.g. pandas `comment="#"`) |
+| `weights.csv` | `t_s,total_kg,flag`, one row per good weight frame. `flag` is empty unless the row needs a caveat (e.g. `partial: cell 3 excluded (fault flag)`, `after gap: 3 dropped 0 corrupt`). Then `# NOTES` lines (skip with e.g. pandas `comment="#"`) |
 | `rejected_frames.log` | every rejected frame: file offset, kind, reason, raw bytes in hex |
 | stdout | the summary below |
 
@@ -62,14 +62,14 @@ Unloaded:         65.1 s to 80.1 s
 
 Things to know before reading the numbers:
 
-- **From 55.1 s, `total_kg` is a partial sum.** The module flagged cell 3 as faulted (it
-  reads 32767 from then on), so it's left out. The ~4,300 kg step at 55 s is cell 3
+- **From 55.1 s, `total_kg` is a partial sum**, and every one of those rows says so in the
+  `flag` column. The module flagged cell 3 as faulted (it reads 32767 from then on), so
+  it's left out. The ~4,300 kg step at 55 s is cell 3
   leaving the sum, not grain leaving the cart. No values are estimated.
-- **The scale factor (0.5 kg/count) is provisional.** The brief's formula says 0.5, its
-  worked example uses 0.25. Asked the interviewer; it's one constant at the top of
-  `decoder.py`.
+- **Scale factor 0.5 kg/count, confirmed by the interviewer.** The brief's worked example
+  uses 0.25; the formula's 0.5 is the correct one.
 - **No rows are invented for missing frames.** Gaps in `t_s` are where frames were
-  dropped or corrupt; the notes list each one.
+  dropped or corrupt; the first row after each gap is flagged, and the notes list each one.
 
 ## Files
 

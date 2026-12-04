@@ -128,6 +128,15 @@ class TestKg(unittest.TestCase):
         self.assertEqual(after["cell_kg"][0], 7.0)                 # (1232 - 1204) * 0.25: new offset used
         self.assertEqual(after["total_kg"], 7.0 - 3.0 - 5.0)       # cell 3 left out
 
+    def test_csv_flags_partial_rows_and_rows_after_a_gap(self):
+        stream = (status_frame(6, 9900) + weight_frame(7, 10000)
+                  + status_frame(8, 10050, faults=0b0100) + weight_frame(11, 10400))   # 9, 10 dropped
+        frames, problems, gaps = run(stream)
+        flags = d.row_flags(d.to_kg(frames), gaps)
+        self.assertEqual(flags[0], "")
+        self.assertEqual(flags[1], "partial: cell 3 excluded (fault flag); after gap: 2 dropped 0 corrupt")
+        self.assertTrue(all("," not in f for f in flags))          # a flag never splits into two cells
+
     def test_weight_before_any_status_is_an_error(self):
         frames, _ = d.parse_frames(weight_frame(7, 10000))
         d.add_elapsed_time(frames)
