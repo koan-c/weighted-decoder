@@ -1,0 +1,4 @@
+offset	kind	reason	raw_bytes_hex
+1985	corrupt	checksum mismatch	a5 5a 0c 01 7c 3c a5 5d 07 f1 05 18 53 87 06 73
+7121	corrupt	checksum mismatch	a5 5a 0c 01 c0 cc 23 b1 27 55 a5 5a 7c 12 21 ae
+12082	corrupt	checksum mismatch	a5 5a 0c 01 fb 74 9e cc 0d f7 0a ff 24 cd 0b c2
